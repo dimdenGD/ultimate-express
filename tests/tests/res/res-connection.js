@@ -7,11 +7,12 @@ const app = express();
 app.get('/test', (req, res) => {
     console.log(res.writableFinished);
     console.log(res.connection.writable);
-    res.end('bye', () => {
+    res.on('close', () => {
         // console.log(res.writable); // express 🐛 true forever...
-        console.log(res.socket); // should be null after end(). https://nodejs.org/api/http.html#responsesocket
+        console.log(res.writableFinished);
+        console.log(res.socket === null);
     });
-    console.log(res.writableFinished);
+    res.end('bye');
     // console.log(res.connection.writable); on express is true; on ultimate is false
 });
 
