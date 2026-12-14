@@ -41,6 +41,14 @@ const symbols = Object.getOwnPropertySymbols(outgoingMessage);
 const kOutHeaders = symbols.find(s => s.toString() === 'Symbol(kOutHeaders)');
 const HIGH_WATERMARK = 128 * 1024;
 
+// Node 26.11+ lets a single-destination pipe call dest._write() directly (nodejs/node#66182),
+// skipping a res.write() that middleware such as compression replaced. Clearing pipeOnData
+// opts the source out, as a second destination would. Drop once every supported Node has nodejs/node#66596.
+const hasPipeFastPath = typeof Writable.writeKnownBuffer === 'function';
+function disablePipeFastPath(src) {
+    if(src._readableState) src._readableState.pipeOnData = null;
+}
+
 class Socket extends EventEmitter {
     constructor(response) {
         super();
@@ -119,6 +127,9 @@ module.exports = class Response extends Writable {
         this.once('close', () => {
             this.#ended = true
         })
+        if(hasPipeFastPath) {
+            this.on('pipe', disablePipeFastPath);
+        }
     }
 
     get socket() {
